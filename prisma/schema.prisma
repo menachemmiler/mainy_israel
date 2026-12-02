@@ -90,6 +90,16 @@ enum TaskStatus {
   CANCELLED
 }
 
+/// סטטוס סעיף עלות בפרויקט. האומדן, ההתחייבות והחשבונית הם שדות באותה רשומה — לא שורות נפרדות שנספרות פעמיים.
+enum ProjectCostStatus {
+  UNREPORTED
+  ESTIMATE
+  COMMITTED
+  INVOICED
+  PAID
+  NOT_REQUIRED
+}
+
 enum TaskType {
   COLLECTION_REFUSAL
   STANDING_ORDER_REFUSAL
@@ -314,6 +324,7 @@ model Project {
   nameHe      String
   managerId   String?
   currency    Currency    @default(ILS)
+  budgetAmount Decimal?   @db.Decimal(19, 4)
   isActive    Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -321,8 +332,36 @@ model Project {
   roleAssignments UserRoleAssignment[]
   paymentRequests PaymentRequest[]
   ledgerEntries   LedgerEntry[]
+  costs           ProjectCost[]
+  tasks           Task[]
 
   @@unique([entityId, code])
+}
+
+/// סעיף עלות בכרטיס פרויקט. אומדן / התחייבות / חשבונית / שולם הם שדות באותה שורה.
+/// החלפת אומדן בחשבונית מעדכנת את הרשומה הזו — לא יוצרת סכום שני בעלות הצפויה.
+model ProjectCost {
+  id               String            @id @default(cuid())
+  projectId        String
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  titleHe          String
+  estimateAmount   Decimal?          @db.Decimal(19, 4)
+  committedAmount  Decimal?          @db.Decimal(19, 4)
+  invoicedAmount   Decimal?          @db.Decimal(19, 4)
+  paidAmount       Decimal?          @db.Decimal(19, 4)
+  currency         Currency          @default(ILS)
+  status           ProjectCostStatus @default(ESTIMATE)
+  ownerId          String?
+  owner            User?             @relation("ProjectCostOwner", fields: [ownerId], references: [id])
+  vendorContactId  String?
+  vendor           Contact?          @relation(fields: [vendorContactId], references: [id])
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  tasks Task[]
+
+  @@index([projectId, status])
 }
 
 model OrganizationSetting {
@@ -361,6 +400,7 @@ model User {
   fieldRestrictions FieldRestriction[]
   assignedTasks     Task[]               @relation("TaskAssignee")
   createdTasks      Task[]               @relation("TaskCreator")
+  ownedProjectCosts ProjectCost[]        @relation("ProjectCostOwner")
   auditEvents       AuditEvent[]
   taskEvents        TaskEvent[]
 
@@ -458,6 +498,7 @@ model Contact {
   commitments   Commitment[]
   donations     Donation[]
   assignedTasks Task[]            @relation("TaskContact")
+  projectCosts  ProjectCost[]
   vendorAccount VendorProfile?
   paymentRequestsAsPayee PaymentRequest[] @relation("Payee")
   paymentRequestsAsSubmitter PaymentRequest[] @relation("Submitter")
@@ -537,6 +578,10 @@ model VendorProfile {
   contact         Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
   businessId      String?
   paymentTerms    String?
+  accountHolder   String?
+  bankName        String?
+  branch          String?
+  accountNumber   String?
   verifiedAccount Json?
   createdAt       DateTime @default(now())
 }
@@ -566,6 +611,10 @@ model Task {
   division     Division?   @relation(fields: [divisionId], references: [id])
   campaignId   String?
   campaign     Campaign?   @relation(fields: [campaignId], references: [id])
+  projectId    String?
+  project      Project?    @relation(fields: [projectId], references: [id])
+  projectCostId String?
+  projectCost   ProjectCost? @relation(fields: [projectCostId], references: [id])
   sourceEventKey String?
   amount       Decimal?    @db.Decimal(19, 4)
   currency     Currency    @default(ILS)
@@ -668,6 +717,10 @@ model PaymentRequest {
   status        String      @default("draft")
   amount        Decimal     @db.Decimal(19, 4)
   approvedAmount Decimal?   @db.Decimal(19, 4)
+  remainderDecision String?
+  remainderReason   String?
+  payOn         DateTime?
+  archivedAt    DateTime?
   currency      Currency    @default(ILS)
   divisionId    String?
   division      Division?   @relation(fields: [divisionId], references: [id])
@@ -675,11 +728,22 @@ model PaymentRequest {
   project       Project?    @relation(fields: [projectId], references: [id])
   submitterId   String?
   submitter     Contact?    @relation("Submitter", fields: [submitterId], references: [id])
+  submitterName String?
+  submitterEmail String?
+  payeeBankName String?
+  payeeBranch String?
+  payeeAccountNumber String?
+  payeeAccountHolder String?
+  invoiceFileName String?
+  invoicePath String?
+  source String @default("internal")
   payeeId       String?
   payee         Contact?    @relation("Payee", fields: [payeeId], references: [id])
   version       Int         @default(1)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  transferDrafts TransferDraft[]
 
   @@unique([entityId, number])
 }
@@ -829,12 +893,15 @@ model TransferDraft {
   bankResponse      Json?
   lastSubmitAt      DateTime?
   createdById       String?
+  paymentRequestId  String?
+  paymentRequest    PaymentRequest?      @relation(fields: [paymentRequestId], references: [id])
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
   items TransferDraftItem[]
 
   @@unique([bankAccountId, idempotencyKey])
+  @@index([paymentRequestId])
 }
 
 model TransferDraftItem {

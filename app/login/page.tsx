@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 type Identity = {
@@ -82,6 +83,14 @@ function LoginForm() {
           Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="skeleton h-36 rounded-2xl" />
           ))}
+        <Link href="/submit" className="card block p-4 text-right transition hover:border-[var(--brand)]">
+          <div className="text-xs font-medium text-[var(--brand)]">בלי חשבון</div>
+          <div className="mt-1 text-lg font-semibold">בקשת תשלום</div>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            נותן שירות ממלא פרטים, חשבון וחשבונית. אין סיסמה ואין כניסה למערכת.
+          </p>
+          <div className="mt-3 text-sm font-medium text-[var(--brand)]">פתיחת בקשת תשלום</div>
+        </Link>
         {items.map((item) => {
           const busy = pendingEmail === item.email;
           return (

@@ -13,6 +13,13 @@ const TONE: Record<string, string> = {
   PENDING: "status-warn",
   CONNECTED: "status-ok",
   DRAFT: "status-muted",
+  pending_approval: "status-warn",
+  partial: "status-info",
+  approved: "status-ok",
+  needs_info: "status-warn",
+  rejected: "status-danger",
+  paid: "status-ok",
+  draft: "status-muted",
 };
 
 const LABEL: Record<string, string> = {
@@ -31,6 +38,13 @@ const LABEL: Record<string, string> = {
   LOCAL_DRAFT: "טיוטה מקומית",
   CONNECTED: "מחובר",
   DRAFT: "ממתין לחיבור",
+  pending_approval: "ממתין לאישור",
+  partial: "אושר חלקית",
+  approved: "אושר",
+  needs_info: "נדרשת השלמה",
+  rejected: "נדחה",
+  paid: "שולם",
+  draft: "טיוטה",
 };
 
 export function StatusBadge({ status }: { status: string }) {

@@ -6,6 +6,8 @@ import { Money } from "@/components/ui/Money";
 import { formatDateHe, formatDateTimeHe } from "@/lib/dates";
 import { CERTAINTY_ORDER, type Certainty } from "@/lib/cashflow/forecast";
 import { PageLoading } from "@/components/ui/PageLoading";
+import { BankSourcedNote } from "@/components/ui/BankSourcedNote";
+import { BusyButton } from "@/components/ui/SubmitButton";
 
 const CERTAINTY_LABEL: Record<Certainty, string> = {
   CONFIRMED: "מאומת",
@@ -46,6 +48,7 @@ type Decision = {
 type Payload = {
   cutoff: string;
   refreshedAt: string | null;
+  bankConnected?: boolean;
   account: { labelHe: string; currency: string };
   openingBalance: string;
   restricted: { fund: string; amount: string; noteHe: string }[];
@@ -217,22 +220,22 @@ export default function CashflowPage() {
         title="תזרים ותרחישים"
         actions={
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={pending}
+            <BusyButton
+              pending={pending}
+              pendingLabel="שומר…"
               onClick={() => act("save")}
               className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"
             >
               שמור תרחיש
-            </button>
-            <button
-              type="button"
-              disabled={pending}
+            </BusyButton>
+            <BusyButton
+              pending={pending}
+              pendingLabel="שומר…"
               onClick={() => act("apply")}
               className="rounded-xl bg-[var(--brand)] px-3 py-2 text-sm text-white"
             >
               אשר שינוי
-            </button>
+            </BusyButton>
           </div>
         }
         filters={
@@ -267,6 +270,11 @@ export default function CashflowPage() {
       />
 
       {notice && <div className="rounded-xl bg-[#fff4d6] p-3 text-sm">{notice}</div>}
+      {!data.bankConnected && (
+        <BankSourcedNote>
+          יתרה מאומתת תגיע מהבנק אחרי חיבור. התחזית כאן נבנית מבקשות, התחייבויות, צ׳קים וטיוטות במסד.
+        </BankSourcedNote>
+      )}
 
       <p className="text-xs text-[var(--muted)]">
         {data.account.labelHe} · חתך {formatDateHe(data.cutoff)} · רענון{" "}

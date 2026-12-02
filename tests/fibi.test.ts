@@ -5,6 +5,7 @@ import { decodeTransactionId, mockTransactionId } from "@/services/fibi/idempote
 import { joinFibiUrl } from "@/services/fibi/config";
 import { toFibiCurrency, toFibiDate } from "@/services/fibi/endpoints/account-transactions";
 import { buildAuthorizeUrl } from "@/services/fibi/auth/authorize";
+import { parseBankAccessCodeInput } from "@/services/fibi/auth/access-code";
 import type { FibiConfig } from "@/services/fibi/types";
 
 describe("transaction codes", () => {
@@ -106,7 +107,7 @@ describe("FIBI query format", () => {
 describe("OAuth authorize", () => {
   it("sends state and the registered redirect url", () => {
     const config = {
-      authorizeUrl: "https://api.fibi.co.il/fibi/prd/oauth/oauth2/authorize",
+      authorizeUrl: "https://api.fibi.co.il/fibi/prd/oauth/v2/oauth2/authorize",
       clientId: "client-1",
       redirectUri: "http://localhost:3000/api/fibi/oauth/callback",
     } as FibiConfig;
@@ -121,12 +122,26 @@ describe("OAuth authorize", () => {
 
   it("adds catalog scope when configured", () => {
     const config = {
-      authorizeUrl: "https://api.fibi.co.il/fibi/prd/oauth/oauth2/authorize",
+      authorizeUrl: "https://api.fibi.co.il/fibi/prd/oauth/v2/oauth2/authorize",
       clientId: "client-1",
       redirectUri: "http://localhost:3000/api/fibi/oauth/callback",
-      oauthScope: "account-transactions",
+      oauthScope: "informationServices israeliTransfersToDraft foreignTransfersToDraft",
     } as FibiConfig;
     const url = new URL(buildAuthorizeUrl(config, "acct-1"));
-    expect(url.searchParams.get("scope")).toBe("account-transactions");
+    expect(url.searchParams.get("scope")).toBe("informationServices israeliTransfersToDraft foreignTransfersToDraft");
+  });
+});
+
+describe("access_code paste", () => {
+  it("reads code and redirect from the סיום window URL", () => {
+    const parsed = parseBankAccessCodeInput(
+      "https://api.fibi.co.il/done?code=abc123&state=null",
+    );
+    expect(parsed.code).toBe("abc123");
+    expect(parsed.redirectUri).toBe("https://api.fibi.co.il/done");
+  });
+
+  it("accepts a bare access_code", () => {
+    expect(parseBankAccessCodeInput("abc123").code).toBe("abc123");
   });
 });

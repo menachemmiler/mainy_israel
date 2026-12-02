@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Money } from "@/components/ui/Money";
 import { formatDateHe } from "@/lib/dates";
 import { PageLoading } from "@/components/ui/PageLoading";
+import { BankSourcedNote } from "@/components/ui/BankSourcedNote";
 
 type Movement = {
   id: string;
@@ -31,6 +32,7 @@ export default function MovementsPage() {
   return (
     <div>
       <PageHeader title="תנועות בנק" />
+      <BankSourcedNote />
       {loading ? (
         <PageLoading variant="table" />
       ) : (
@@ -47,6 +49,13 @@ export default function MovementsPage() {
             </tr>
           </thead>
           <tbody>
+            {items.length === 0 && (
+              <tr>
+                <td className="p-6 text-[var(--muted)]" colSpan={6}>
+                  אין תנועות במסד. הן יגיעו מהבנק אחרי חיבור.
+                </td>
+              </tr>
+            )}
             {items.map((m) => (
               <tr key={m.id} className="border-t border-[var(--line)]">
                 <td className="p-3">{formatDateHe(m.valueDate)}</td>

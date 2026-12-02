@@ -9,6 +9,7 @@ import {
   type Certainty,
   type ScenarioDef,
 } from "@/lib/cashflow/forecast";
+import { cashflowItemsFromDb } from "@/lib/cashflow/from-db";
 import { money } from "@/lib/money";
 
 const file = cashflowFile as {
@@ -16,7 +17,6 @@ const file = cashflowFile as {
   creditLine: string;
   restricted: { fund: string; amount: string; noteHe: string }[];
   scenarios: ScenarioDef[];
-  items: Parameters<typeof buildForecast>[0]["items"];
 };
 
 function parseCertainty(raw: string | null): Certainty[] {
@@ -44,13 +44,15 @@ export async function GET(request: Request) {
     const baseScenario = file.scenarios.find((s) => s.kind === "BASE") ?? file.scenarios[0];
     const cutoff = toIsoDate(todayIl());
     const restricted = file.restricted.reduce((sum, slice) => sum.plus(money(slice.amount)), money(0));
-    const opening = account.currentBalance ?? 0;
+    const bankConnected = Boolean(account.lastSyncedAt);
+    const opening = bankConnected ? (account.currentBalance ?? 0) : 0;
+    const items = await cashflowItemsFromDb(principal.entityId, currency as "ILS" | "USD" | "EUR");
 
     const current = buildForecast({
       openingBalance: opening,
       cutoff,
       horizonDays: Number.isFinite(horizon) ? horizon : file.horizonDays,
-      items: file.items,
+      items,
       scenario,
       enabledCertainty,
       restricted,
@@ -60,7 +62,7 @@ export async function GET(request: Request) {
       openingBalance: opening,
       cutoff,
       horizonDays: Number.isFinite(horizon) ? horizon : file.horizonDays,
-      items: file.items,
+      items,
       scenario: baseScenario,
       enabledCertainty: scenario.kind === "CONSERVATIVE" ? enabledCertainty : [...CERTAINTY_ORDER],
       restricted,
@@ -77,6 +79,7 @@ export async function GET(request: Request) {
         labelHe: account.labelHe,
         currency: account.currency,
       },
+      bankConnected,
       openingBalance: money(opening).toFixed(2),
       restricted: file.restricted,
       restrictedTotal: restricted.toFixed(2),
@@ -108,11 +111,12 @@ export async function POST(request: Request) {
       where: { entityId: principal.entityId, currency: "ILS" },
     });
     const cutoff = toIsoDate(todayIl());
+    const items = await cashflowItemsFromDb(principal.entityId, "ILS");
     const forecast = buildForecast({
-      openingBalance: account?.currentBalance ?? 0,
+      openingBalance: account?.lastSyncedAt ? (account.currentBalance ?? 0) : 0,
       cutoff,
       horizonDays: file.horizonDays,
-      items: file.items,
+      items,
       scenario,
       enabledCertainty: [...CERTAINTY_ORDER],
       restricted: file.restricted.reduce((sum, slice) => sum.plus(money(slice.amount)), money(0)),

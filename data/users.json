@@ -77,7 +77,7 @@
     {
       "email": "vendor@mayanei.local",
       "nameHe": "הסעות ברכה",
-      "showOnLogin": true,
+      "showOnLogin": false,
       "loginLabel": "ספק / זכאי",
       "specRef": "חלק א §1 + חלק ב פורטל ספק",
       "summaryHe": "רק הרשומות והקבצים שהותרו לו: הגשה, השלמה ובקשת שינוי פרטים.",

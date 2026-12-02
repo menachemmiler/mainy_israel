@@ -2,8 +2,9 @@ import { fibiUnauthenticatedHeaders } from "../headers";
 import type { FibiConfig, TokenSet } from "../types";
 import { FibiApiError } from "../client";
 
-const ACCESS_TTL_MS = 20 * 60 * 1000;
-const REFRESH_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+/** Ami, Nov 2026: access 30 minutes, refresh 90 days. */
+const ACCESS_TTL_MS = 30 * 60 * 1000;
+const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 export async function exchangeRefreshToken(config: FibiConfig, refreshToken: string): Promise<TokenSet> {
   const body = new URLSearchParams({
@@ -43,11 +44,15 @@ export async function exchangeRefreshToken(config: FibiConfig, refreshToken: str
   };
 }
 
-export async function exchangeAuthorizationCode(config: FibiConfig, code: string): Promise<TokenSet> {
+export async function exchangeAuthorizationCode(
+  config: FibiConfig,
+  code: string,
+  redirectUri = config.redirectUri,
+): Promise<TokenSet> {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code,
-    redirect_uri: config.redirectUri,
+    redirect_uri: redirectUri,
     client_id: config.clientId,
     client_secret: config.clientSecret,
   });

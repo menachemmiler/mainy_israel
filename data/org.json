@@ -29,7 +29,8 @@
       "code": "SHABBAT-ACHDUT",
       "nameHe": "שבת אחדות",
       "division": "operating",
-      "branch": "JLM"
+      "branch": "JLM",
+      "budgetAmount": "100000.00"
     }
   ]
 }

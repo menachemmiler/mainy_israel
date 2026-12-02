@@ -26,6 +26,7 @@ async function reset() {
   await prisma.auditEvent.deleteMany();
   await prisma.taskEvent.deleteMany();
   await prisma.task.deleteMany();
+  await prisma.projectCost.deleteMany();
   await prisma.donationAllocation.deleteMany();
   await prisma.donation.deleteMany();
   await prisma.commitmentAllocation.deleteMany();
@@ -72,6 +73,7 @@ async function main() {
   const fundraising = load<FundraisingFile>("fundraising.json");
   const tasksFile = load<TasksFile>("tasks.json");
   const banking = load<BankingFile>("banking.json");
+  const projectCostsFile = load<ProjectCostsFile>("project-costs.json");
 
   await reset();
   const passwordHash = await bcrypt.hash(usersFile.password, 12);
@@ -137,6 +139,7 @@ async function main() {
         branchId: p.branch ? branches[p.branch] : undefined,
         code: p.code,
         nameHe: p.nameHe,
+        budgetAmount: p.budgetAmount,
       },
     });
     projects[p.code] = row.id;
@@ -252,6 +255,25 @@ async function main() {
     }
   }
 
+  const costIds: Record<string, string> = {};
+  for (const c of projectCostsFile.costs) {
+    const row = await prisma.projectCost.create({
+      data: {
+        projectId: projects[c.project],
+        titleHe: c.titleHe,
+        estimateAmount: c.estimateAmount,
+        committedAmount: c.committedAmount,
+        invoicedAmount: c.invoicedAmount,
+        paidAmount: c.paidAmount,
+        status: c.status,
+        ownerId: c.ownerEmail ? users[c.ownerEmail] : undefined,
+        vendorContactId: c.vendorKey ? contacts[c.vendorKey] : undefined,
+        notes: c.notes,
+      },
+    });
+    costIds[c.key] = row.id;
+  }
+
   for (const t of tasksFile.tasks) {
     await prisma.task.create({
       data: {
@@ -264,6 +286,8 @@ async function main() {
         contactId: t.contactKey ? contacts[t.contactKey] : undefined,
         divisionId: t.division ? divisions[t.division] : undefined,
         campaignId: t.campaign ? campaigns[t.campaign] : undefined,
+        projectId: t.project ? projects[t.project] : undefined,
+        projectCostId: t.costKey ? costIds[t.costKey] : undefined,
         amount: t.amount,
         dueAt: t.dueOffsetDays != null ? daysFromNow(t.dueOffsetDays) : undefined,
         priority: t.priority ?? 50,
@@ -302,14 +326,69 @@ async function main() {
       status: "DRAFT",
       bankAccountId: ilsId,
       accessExists: false,
-      dataRead: true,
+      dataRead: false,
       writeAllowed: false,
       capabilityVerified: false,
       config: { writeMode: "mock" },
     },
   });
 
-  console.log("Seed complete: org, users, contacts. No fake bank movements or OAuth tokens.");
+  for (const c of banking.checks) {
+    await prisma.bankCheck.create({
+      data: {
+        bankAccountId: accounts[c.accountKey],
+        direction: "OUTGOING",
+        number: c.number,
+        payeeName: c.payeeName,
+        amount: c.amount,
+        valueDate: daysFromNow(c.valueOffsetDays),
+        status: c.status,
+      },
+    });
+  }
+
+  for (const d of banking.drafts) {
+    await prisma.transferDraft.create({
+      data: {
+        bankAccountId: accounts[d.accountKey],
+        kind: d.kind,
+        status: "MOCK_PREPARED",
+        writeMode: "MOCK",
+        idempotencyKey: d.idempotencyKey,
+        amount: d.amount,
+        category: d.category,
+        transferDate: daysFromNow(2),
+        items: {
+          create: {
+            lineNo: 1,
+            bank: d.bank,
+            branch: d.branch,
+            account: d.account,
+            beneficiaryName: d.beneficiaryName,
+            amount: d.amount,
+            comment: d.comment,
+          },
+        },
+      },
+    });
+  }
+
+  for (const p of banking.paymentRequests) {
+    await prisma.paymentRequest.create({
+      data: {
+        entityId: entity.id,
+        number: p.number,
+        title: p.title,
+        status: p.status,
+        amount: p.amount,
+        divisionId: p.division ? divisions[p.division] : undefined,
+        projectId: p.project ? projects[p.project] : undefined,
+        payeeId: p.payeeKey ? contacts[p.payeeKey] : undefined,
+      },
+    });
+  }
+
+  console.log("Seed complete: org, users, operational mock. No fake bank movements, balances, or OAuth tokens.");
 }
 
 type OrgFile = {
@@ -319,7 +398,7 @@ type OrgFile = {
   branches: { code: string; nameHe: string; city: string }[];
   funds: { code: string; nameHe: string; isRestricted: boolean }[];
   campaigns: { code: string; nameHe: string; division?: string }[];
-  projects: { code: string; nameHe: string; division?: string; branch?: string }[];
+  projects: { code: string; nameHe: string; division?: string; branch?: string; budgetAmount?: string }[];
 };
 
 type UsersFile = {
@@ -374,6 +453,22 @@ type FundraisingFile = {
   }[];
 };
 
+type ProjectCostsFile = {
+  costs: {
+    key: string;
+    project: string;
+    titleHe: string;
+    estimateAmount?: string;
+    committedAmount?: string;
+    invoicedAmount?: string;
+    paidAmount?: string;
+    status: "UNREPORTED" | "ESTIMATE" | "COMMITTED" | "INVOICED" | "PAID" | "NOT_REQUIRED";
+    ownerEmail?: string;
+    vendorKey?: string;
+    notes?: string;
+  }[];
+};
+
 type TasksFile = {
   tasks: {
     type:
@@ -389,6 +484,8 @@ type TasksFile = {
     contactKey?: string;
     division?: string;
     campaign?: string;
+    project?: string;
+    costKey?: string;
     amount?: string;
     dueOffsetDays?: number;
     priority?: number;
@@ -405,25 +502,6 @@ type BankingFile = {
     account: string;
     accountType: string;
     currency: string;
-    openingBalance?: string | null;
-    currentBalance?: string | null;
-  }[];
-  movements: {
-    accountKey: string;
-    externalId: string;
-    transactionCounter: string;
-    amount: string;
-    currency: string;
-    actionCode: string;
-    actionType: string;
-    description: string;
-    openingBalance?: string;
-    closingBalance?: string;
-    contraBank?: string;
-    contraBranch?: string;
-    contraAccount?: string;
-    beneficiaryName?: string;
-    transactionReason?: string;
   }[];
   drafts: {
     accountKey: string;

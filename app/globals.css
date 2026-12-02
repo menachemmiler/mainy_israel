@@ -87,6 +87,21 @@ body {
   animation: brand-spin 0.9s linear infinite;
 }
 
+.btn-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-radius: 999px;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .tour-spot {
   z-index: 81;
   box-shadow:

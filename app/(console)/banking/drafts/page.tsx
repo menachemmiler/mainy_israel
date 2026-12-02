@@ -1,10 +1,15 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Money } from "@/components/ui/Money";
 import { PageLoading } from "@/components/ui/PageLoading";
+import { ActionNotice, BusyButton, SubmitButton } from "@/components/ui/SubmitButton";
+import { apiJson, useBusy } from "@/lib/client/busy";
+import { Can } from "@/components/auth/AuthContext";
 
 type Draft = {
   id: string;
@@ -17,12 +22,37 @@ type Draft = {
   bankAccount: { labelHe: string };
 };
 
+function todayIso() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+}
+
+function bankCode(label: string | null) {
+  return label?.match(/^(\d{2})/)?.[1] ?? "";
+}
+
 export default function DraftsPage() {
+  return (
+    <Suspense fallback={<PageLoading title="טיוטות העברה" variant="table" />}>
+      <DraftsScreen />
+    </Suspense>
+  );
+}
+
+function DraftsScreen() {
+  const requestId = useSearchParams().get("request") ?? "";
   const [items, setItems] = useState<Draft[]>([]);
   const [accounts, setAccounts] = useState<{ id: string; labelHe: string }[]>([]);
-  const [notice, setNotice] = useState("");
   const [accountId, setAccountId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [requestLabel, setRequestLabel] = useState("");
+  const [beneficiary, setBeneficiary] = useState("");
+  const [bank, setBank] = useState("");
+  const [branch, setBranch] = useState("");
+  const [account, setAccount] = useState("");
+  const [amount, setAmount] = useState("");
+  const [transferDate, setTransferDate] = useState(todayIso);
+  const [comment, setComment] = useState("");
+  const save = useBusy();
 
   async function load() {
     const [d, a] = await Promise.all([fetch("/api/banking/drafts"), fetch("/api/banking/accounts")]);
@@ -36,31 +66,58 @@ export default function DraftsPage() {
 
   useEffect(() => {
     load();
+    if (!requestId) return;
+    fetch(`/api/payments/${requestId}`)
+      .then((response) => response.json())
+      .then((data) => {
+        const payment = data.item;
+        if (!payment) return;
+        setRequestLabel(`${payment.number} · ${payment.title}`);
+        setBeneficiary(payment.payeeAccountHolder || payment.payee?.displayName || payment.submitterName || "");
+        setBank(bankCode(payment.payeeBankName));
+        setBranch(payment.payeeBranch ?? "");
+        setAccount(payment.payeeAccountNumber ?? "");
+        setAmount(String(payment.approvedAmount || payment.amount || ""));
+        setComment(payment.number);
+        setTransferDate(todayIso());
+      })
+      .catch(() => setRequestLabel(""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [requestId]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const res = await fetch("/api/banking/drafts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "SINGLE",
-        bankAccountId: accountId,
-        idempotencyKey: `ui-${Date.now()}`,
-        bank: form.get("bank"),
-        branch: form.get("branch"),
-        account: form.get("account"),
-        beneficiary_name: form.get("beneficiary_name"),
-        amount: form.get("amount"),
-        transfer_date: form.get("transfer_date"),
-        comment: form.get("comment"),
-      }),
-    });
-    const data = await res.json();
-    setNotice(data.notice ?? data.error ?? "נשמר");
-    load();
+    await save.busy(async () => {
+      await apiJson(
+        await fetch("/api/banking/drafts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "SINGLE",
+            bankAccountId: accountId,
+            idempotencyKey: `ui-${Date.now()}`,
+            bank,
+            branch,
+            account,
+            beneficiary_name: beneficiary,
+            amount,
+            transfer_date: transferDate,
+            comment,
+            paymentRequestId: requestId || undefined,
+          }),
+        }),
+      );
+      if (!requestId) {
+        setBeneficiary("");
+        setBank("");
+        setBranch("");
+        setAccount("");
+        setAmount("");
+        setComment("");
+        setTransferDate(todayIso());
+      }
+      await load();
+    }, "הטיוטה נשמרה (מצב מדומה)");
   }
 
   if (loading) {
@@ -87,13 +144,31 @@ export default function DraftsPage() {
               <div className="flex items-center gap-3">
                 <Money value={d.amount} currency={d.currency} />
                 <StatusBadge status={d.status} />
+                <Can action="UPDATE" domain="BANK">
+                  {d.status !== "CANCELLED" && (
+                    <BusyButton
+                      pending={save.pending}
+                      pendingLabel="מבטל…"
+                      className="text-xs text-[var(--danger)]"
+                      onClick={() =>
+                        save.busy(async () => {
+                          await apiJson(await fetch(`/api/banking/drafts/${d.id}`, { method: "DELETE" }));
+                          await load();
+                        }, "הטיוטה בוטלה")
+                      }
+                    >
+                      ביטול
+                    </BusyButton>
+                  )}
+                </Can>
               </div>
             </div>
           ))}
         </div>
       </div>
       <form className="card space-y-3 p-4" onSubmit={onSubmit}>
-        <h2 className="font-medium">טיוטה בודדת (מדומה)</h2>
+        <h2 className="font-medium">{requestLabel ? "טיוטה מהבקשה" : "טיוטה בודדת (מדומה)"}</h2>
+        {requestLabel && <p className="text-sm text-[var(--muted)]">{requestLabel}</p>}
         <select className="w-full rounded-xl border p-2" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
@@ -101,17 +176,22 @@ export default function DraftsPage() {
             </option>
           ))}
         </select>
-        <input name="beneficiary_name" required placeholder="שם מוטב" className="w-full rounded-xl border p-2" />
+        <input required placeholder="שם מוטב" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} className="w-full rounded-xl border p-2" />
         <div className="grid grid-cols-3 gap-2">
-          <input name="bank" required placeholder="בנק 2 ספרות" defaultValue="12" className="rounded-xl border p-2" />
-          <input name="branch" required placeholder="סניף" defaultValue="345" className="rounded-xl border p-2" />
-          <input name="account" required placeholder="חשבון" defaultValue="12345678" className="rounded-xl border p-2" />
+          <input required placeholder="בנק 2 ספרות" value={bank} onChange={(e) => setBank(e.target.value)} className="rounded-xl border p-2" />
+          <input required placeholder="סניף" value={branch} onChange={(e) => setBranch(e.target.value)} className="rounded-xl border p-2" />
+          <input required placeholder="חשבון" value={account} onChange={(e) => setAccount(e.target.value)} className="rounded-xl border p-2" />
         </div>
-        <input name="amount" required placeholder="סכום" defaultValue="100.00" className="w-full rounded-xl border p-2" />
-        <input name="transfer_date" type="date" required className="w-full rounded-xl border p-2" />
-        <input name="comment" placeholder="הערה לבנק" className="w-full rounded-xl border p-2" />
-        <button className="w-full rounded-xl bg-[var(--brand)] py-2 text-white">הכן טיוטה מדומה</button>
-        {notice && <p className="text-sm">{notice}</p>}
+        <input required placeholder="סכום" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-xl border p-2" />
+        <label className="block text-sm text-[var(--muted)]">
+          תאריך העברה
+          <input type="date" required value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="mt-1 w-full rounded-xl border p-2 text-[var(--ink)]" />
+        </label>
+        <input placeholder="הערה לבנק" value={comment} onChange={(e) => setComment(e.target.value)} className="w-full rounded-xl border p-2" />
+        <SubmitButton pending={save.pending} className="w-full">
+          הכן טיוטה מדומה
+        </SubmitButton>
+        <ActionNotice notice={save.notice} error={save.error} />
       </form>
     </div>
   );

@@ -24,14 +24,15 @@ const TREASURY_CORE: ActionCode[] = [
 export const ROLE_POLICY: Record<RoleCode, RolePolicy> = {
   TREASURER: {
     domains: {
-      ORGANIZATION: ALL_READ,
+      ORGANIZATION: WORK,
       CONTACT: WORK,
       DONOR: WORK,
       VENDOR: WORK,
       TASK: APPROVE,
       BUDGET: TREASURY_CORE,
       PROJECT: TREASURY_CORE,
-      PAYMENT_REQUEST: APPROVE,
+      // הגזבר מאשר בקשות. ההגשה נשארת אצל מפיק, אגף, קליטה וספק.
+      PAYMENT_REQUEST: ["READ", "UPDATE", "ALLOCATE", "APPROVE"],
       BANK: ["READ", "CREATE", "UPDATE", "ALLOCATE"],
       CASHFLOW: TREASURY_CORE,
       REPORT: ["READ", "EXPORT"],
@@ -126,7 +127,7 @@ export const ROLE_POLICY: Record<RoleCode, RolePolicy> = {
     domains: {
       SETTINGS: ["READ", "CREATE", "UPDATE", "MANAGE_CONNECTION"],
       INTEGRATION: ["READ", "MANAGE_CONNECTION"],
-      ORGANIZATION: ["READ", "UPDATE"],
+      ORGANIZATION: ["READ", "CREATE", "UPDATE"],
     },
   },
   SERVICE_ACCOUNT: {

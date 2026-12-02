@@ -8,7 +8,7 @@ function appOrigin(request: Request) {
 }
 
 function redirectHome(request: Request, params: Record<string, string>) {
-  const dest = new URL("/banking/connections", appOrigin(request));
+  const dest = new URL("/settings/connections", appOrigin(request));
   for (const [key, value] of Object.entries(params)) dest.searchParams.set(key, value);
   return NextResponse.redirect(dest);
 }

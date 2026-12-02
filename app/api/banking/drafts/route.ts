@@ -34,6 +34,7 @@ const singleSchema = z.object({
   is_rtgs: z.boolean().optional(),
   comment: z.string().optional(),
   other_comment: z.string().optional(),
+  paymentRequestId: z.string().optional(),
 });
 
 const batchSchema = z.object({
@@ -103,10 +104,24 @@ export async function POST(request: Request) {
       }
 
       const body = singleSchema.parse(raw);
+      if (body.paymentRequestId) {
+        const payment = await prisma.paymentRequest.findFirst({
+          where: { id: body.paymentRequestId, entityId: principal.entityId },
+        });
+        if (!payment) throw new ApiError(404, "בקשת התשלום לא נמצאה");
+        if (payment.status !== "approved" && payment.status !== "partial") {
+          throw new ApiError(400, "אפשר להכין טיוטה רק מבקשה שאושרה");
+        }
+        const open = await prisma.transferDraft.findFirst({
+          where: { paymentRequestId: payment.id, status: { not: "CANCELLED" } },
+        });
+        if (open) throw new ApiError(409, "לבקשה הזו כבר יש טיוטת העברה");
+      }
       const result = await submitSingleDraft({
         bankAccountId: body.bankAccountId,
         idempotencyKey: body.idempotencyKey,
         actorId: principal.userId,
+        paymentRequestId: body.paymentRequestId,
         input: {
           bank: body.bank,
           branch: body.branch,

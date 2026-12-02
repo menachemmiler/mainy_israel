@@ -23,6 +23,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 const patchSchema = z.object({
+  title: z.string().min(1).optional(),
   status: z.enum(["OPEN", "WAITING", "DONE", "CANCELLED"]).optional(),
   result: z.string().optional(),
   note: z.string().optional(),
@@ -44,6 +45,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const task = await prisma.task.update({
       where: { id },
       data: {
+        title: body.title,
         status: body.status,
         result: body.result,
         reminderAt: body.reminderAt ? new Date(body.reminderAt) : undefined,
@@ -61,6 +63,33 @@ export async function PATCH(request: Request, { params }: Params) {
     await writeAudit({
       principal,
       action: body.status === "DONE" ? "close" : "update",
+      domain: "TASK",
+      recordType: "Task",
+      recordId: task.id,
+    });
+    return json({ item: task });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  try {
+    const principal = await requirePermission({ action: "UPDATE", domain: "TASK" });
+    const { id } = await params;
+    const existing = await prisma.task.findFirst({ where: { id, entityId: principal.entityId } });
+    if (!existing) throw new ApiError(404, "משימה לא נמצאה");
+    const task = await prisma.task.update({
+      where: { id },
+      data: {
+        status: "CANCELLED",
+        version: { increment: 1 },
+        events: { create: { actorId: principal.userId, kind: "cancelled", note: "בוטלה" } },
+      },
+    });
+    await writeAudit({
+      principal,
+      action: "cancel",
       domain: "TASK",
       recordType: "Task",
       recordId: task.id,

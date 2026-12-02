@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Money } from "@/components/ui/Money";
 import { PageLoading } from "@/components/ui/PageLoading";
+import { ActionNotice, BusyButton, SubmitButton } from "@/components/ui/SubmitButton";
+import { apiJson, useBusy } from "@/lib/client/busy";
 
 type Task = {
   id: string;
@@ -25,6 +27,7 @@ export default function TaskDetailPage() {
   const [task, setTask] = useState<Task | null>(null);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
+  const save = useBusy();
 
   async function load() {
     const res = await fetch(`/api/tasks/${params.id}`);
@@ -39,17 +42,17 @@ export default function TaskDetailPage() {
 
   async function closeTask() {
     if (!task) return;
-    const res = await fetch(`/api/tasks/${task.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "DONE", note, result: note || "טופל", version: task.version }),
-    });
-    const data = await res.json();
-    if (!res.ok) setMessage(data.error ?? "שגיאה");
-    else {
+    await save.busy(async () => {
+      await apiJson(
+        await fetch(`/api/tasks/${task.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "DONE", note, result: note || "טופל", version: task.version }),
+        }),
+      );
       setMessage("המשימה נסגרה. מצב החיוב לא השתנה.");
-      load();
-    }
+      await load();
+    }, "טופל");
   }
 
   if (!task) return <PageLoading variant="detail" />;
@@ -60,14 +63,50 @@ export default function TaskDetailPage() {
         <PageHeader
           title={task.title}
           actions={
-            <button onClick={closeTask} className="rounded-xl bg-[var(--brand)] px-4 py-2 text-white">
-              סמן טופל
-            </button>
+            <div className="flex gap-2">
+              <BusyButton pending={save.pending} className="rounded-xl bg-[var(--brand)] px-4 py-2 text-white" onClick={closeTask}>
+                סמן טופל
+              </BusyButton>
+              <BusyButton
+                pending={save.pending}
+                className="rounded-xl border border-[var(--line)] px-4 py-2"
+                onClick={() => {
+                  if (!task) return;
+                  save.busy(async () => {
+                    await apiJson(await fetch(`/api/tasks/${task.id}`, { method: "DELETE" }));
+                    await load();
+                  }, "המשימה בוטלה");
+                }}
+              >
+                ביטול
+              </BusyButton>
+            </div>
           }
         />
         <div className="card space-y-3 p-4">
           <StatusBadge status={task.status} />
           <p>{task.description}</p>
+          <form
+            className="grid gap-2 md:grid-cols-[1fr_auto]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              save.busy(async () => {
+                await apiJson(
+                  await fetch(`/api/tasks/${task.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title: form.get("title"), version: task.version }),
+                  }),
+                );
+                await load();
+              }, "הכותרת עודכנה");
+            }}
+          >
+            <input name="title" required defaultValue={task.title} key={`${task.id}-${task.version}`} className="rounded-xl border p-2" />
+            <SubmitButton pending={save.pending}>שמירת כותרת</SubmitButton>
+          </form>
+          <ActionNotice notice={save.notice} error={save.error} />
           <p>
             תורם/ספק: {task.contact?.displayName ?? "—"} · סכום: <Money value={task.amount} currency={task.currency} />
           </p>

@@ -113,6 +113,7 @@ export async function submitSingleDraft(opts: {
   idempotencyKey: string;
   input: Omit<IsraeliTransferDraftInput, "branchId" | "accountId">;
   actorId?: string;
+  paymentRequestId?: string;
 }) {
   const account = await prisma.bankAccount.findUniqueOrThrow({ where: { id: opts.bankAccountId } });
   await assertNoUnclearSubmit(account.id, opts.idempotencyKey);
@@ -153,6 +154,7 @@ export async function submitSingleDraft(opts: {
           amount: money(opts.input.amount),
           currency: account.currency,
           createdById: opts.actorId,
+          paymentRequestId: opts.paymentRequestId,
           items: {
             create: {
               lineNo: 1,

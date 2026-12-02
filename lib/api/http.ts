@@ -21,9 +21,39 @@ export function json<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
 }
 
+function prismaCode(error: unknown): string | undefined {
+  if (error && typeof error === "object" && "code" in error && typeof (error as { code: unknown }).code === "string") {
+    return (error as { code: string }).code;
+  }
+  return undefined;
+}
+
+export function isDbUnreachable(error: unknown) {
+  const code = prismaCode(error);
+  if (code === "P1001" || code === "P1002" || code === "P1017") return true;
+  const message = error instanceof Error ? error.message : "";
+  return /Can't reach database|Timed out fetching a new connection/i.test(message);
+}
+
+function prismaUserMessage(error: unknown): string | null {
+  const code = prismaCode(error);
+  if (isDbUnreachable(error)) {
+    return "אין חיבור למסד כרגע. נסו שוב בעוד כמה שניות.";
+  }
+  if (code === "P2002") return "כבר קיימת רשומה עם אותו קוד.";
+  if (code === "P2003") return "אי אפשר לשמור: חסרה רשומה מקושרת.";
+  if (code === "P2025") return "הרשומה לא נמצאה.";
+  return null;
+}
+
 export function errorResponse(error: unknown) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message, details: error.details }, { status: error.status });
+  }
+  const prismaMessage = prismaUserMessage(error);
+  if (prismaMessage) {
+    console.error(error);
+    return NextResponse.json({ error: prismaMessage }, { status: 503 });
   }
   if (error && typeof error === "object" && "status" in error && "message" in error) {
     const e = error as { status: number; message: string; errors?: unknown; decision?: unknown };
@@ -39,9 +69,17 @@ export function errorResponse(error: unknown) {
 export async function requirePrincipal(): Promise<AuthPrincipal> {
   const session = await getSessionFromCookies();
   if (!session) throw new ApiError(401, "נדרשת התחברות");
-  const principal = await loadPrincipal(session);
-  if (!principal) throw new ApiError(401, "המשתמש אינו פעיל");
-  return principal;
+  try {
+    const principal = await loadPrincipal(session);
+    if (!principal) throw new ApiError(401, "המשתמש אינו פעיל");
+    return principal;
+  } catch (error) {
+    if (!isDbUnreachable(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const principal = await loadPrincipal(session);
+    if (!principal) throw new ApiError(401, "המשתמש אינו פעיל");
+    return principal;
+  }
 }
 
 export async function requirePermission(check: AccessCheck): Promise<AuthPrincipal> {

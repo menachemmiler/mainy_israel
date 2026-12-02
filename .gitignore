@@ -44,3 +44,6 @@ next-env.d.ts
 
 # docker
 docker-data
+
+# invoices uploaded from the public payment link
+/uploads

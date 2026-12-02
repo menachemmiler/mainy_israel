@@ -6,6 +6,7 @@ import { Money } from "@/components/ui/Money";
 import { formatDateTimeHe } from "@/lib/dates";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageLoading } from "@/components/ui/PageLoading";
+import { BankSourcedNote } from "@/components/ui/BankSourcedNote";
 
 type Account = {
   id: string;
@@ -33,6 +34,9 @@ export default function BankingPage() {
   return (
     <div>
       <PageHeader title="חשבונות ויתרות" />
+      <BankSourcedNote>
+        פרטי החשבון (בנק, סניף, מספר) הם הגדרת ארגון. היתרה והסנכרון יגיעו מפאגי אחרי חיבור — בלי הזנה ידנית.
+      </BankSourcedNote>
       {loading ? (
         <PageLoading variant="cards" />
       ) : (

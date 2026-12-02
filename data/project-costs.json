@@ -1,0 +1,34 @@
+{
+  "comment": "סעיפי עלות בכרטיס פרויקט. אומדן וחשבונית הם שדות באותה שורה — לא כפילות בעלות הצפויה.",
+  "costs": [
+    {
+      "key": "print",
+      "project": "SHABBAT-ACHDUT",
+      "titleHe": "דפוס",
+      "committedAmount": "12000.00",
+      "paidAmount": "0.00",
+      "status": "COMMITTED",
+      "notes": "אושר · טרם שולם · תכנון אצל הגזבר"
+    },
+    {
+      "key": "catering",
+      "project": "SHABBAT-ACHDUT",
+      "titleHe": "קייטרינג",
+      "committedAmount": "48000.00",
+      "invoicedAmount": "48000.00",
+      "paidAmount": "25000.00",
+      "status": "INVOICED",
+      "notes": "שולם חלקית על החשבונית"
+    },
+    {
+      "key": "transport",
+      "project": "SHABBAT-ACHDUT",
+      "titleHe": "הסעות",
+      "estimateAmount": "25000.00",
+      "status": "ESTIMATE",
+      "ownerEmail": "producer@mayanei.local",
+      "vendorKey": "bracha-transport",
+      "notes": "הסכום הסופי טרם דווח · באחריות המפיק"
+    }
+  ]
+}

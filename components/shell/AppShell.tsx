@@ -5,13 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { CircleHelp, Menu, Search, X } from "lucide-react";
 import { clsx } from "clsx";
-import { NAV_ITEMS, type NavItem } from "@/lib/nav";
+import { NAV_ITEMS, navItemCovers, type NavItem } from "@/lib/nav";
 import { SpecNote } from "@/components/guide/SpecNote";
 import { markTourSeen, ProductTour, shouldAutoOpenTour } from "@/components/guide/ProductTour";
+import { AuthProvider } from "@/components/auth/AuthContext";
+import type { ActionCode, DomainCode } from "@prisma/client";
 
 type Me = {
   user: { nameHe: string; email: string; roles: { code: string; labelHe: string }[] };
   nav: NavItem[];
+  permissions?: Partial<Record<DomainCode, ActionCode[]>>;
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -28,6 +31,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data: Me) => {
+        const codes = data.user.roles.map((role) => role.code);
+        if (codes.length > 0 && codes.every((code) => code === "VENDOR")) {
+          router.replace("/submit");
+          return;
+        }
         setMe(data);
         if (shouldAutoOpenTour()) setTourOpen(true);
       })
@@ -65,19 +73,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const nav = me?.nav ?? [];
   const menu = tourOpen ? NAV_ITEMS : nav;
+  const mainMenu = menu.filter((item) => item.pin !== "end");
+  const footMenu = menu.filter((item) => item.pin === "end");
   const active = useMemo(() => {
-    return menu.find((item) => item.href !== "/" && pathname.startsWith(item.href)) ?? menu[0];
+    return menu.find((item) => navItemCovers(pathname, item)) ?? menu[0];
   }, [menu, pathname]);
   const showChildren = (item: NavItem) =>
-    Boolean(item.children) && (active?.href === item.href || tourExpandHref === item.href);
+    Boolean(item.children?.length) && (active?.href === item.href || tourExpandHref === item.href);
+
+  function itemActive(item: NavItem) {
+    return navItemCovers(pathname, item);
+  }
 
   function guardTourNav(e: MouseEvent) {
     if (tourOpen) e.preventDefault();
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[1fr_280px]">
-      <div className="flex min-h-screen flex-col">
+    <AuthProvider permissions={me?.permissions ?? {}}>
+    <div className="h-dvh overflow-hidden lg:grid lg:grid-cols-[1fr_280px]">
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bg-elev)]/95 backdrop-blur">
           <div className="flex items-center gap-3 px-4 py-3">
             <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="תפריט">
@@ -138,52 +153,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <aside className="hidden border-s border-[var(--line)] bg-[var(--brand)] text-white lg:flex lg:flex-col">
+      <aside className="hidden h-full min-h-0 flex-col overflow-hidden border-s border-[var(--line)] bg-[var(--brand)] text-white lg:flex">
         <div className="p-5">
           <div className="text-lg font-semibold">מעייני ישראל</div>
-          <div className="text-xs text-white/70">גזברות · גרסה 1</div>
+          <div className="text-xs text-white/70">מערכת הגזברות</div>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3">
           {!me &&
-            Array.from({ length: 8 }).map((_, i) => (
+            Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="skeleton skeleton-on-brand h-9 rounded-xl" />
             ))}
-          {menu.map((item) => (
-            <div key={item.href}>
-              <Link
-                href={item.href}
-                data-tour={`nav-parent-${item.href}`}
-                onClick={guardTourNav}
-                className={clsx(
-                  "block rounded-xl px-3 py-2 text-sm",
-                  pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))
-                    ? "bg-white text-[var(--brand)]"
-                    : "text-white/90 hover:bg-white/10",
-                )}
-              >
-                {item.label}
-              </Link>
-              {showChildren(item) && (
-                <div className="mb-2 mr-3 mt-1 space-y-1 border-r border-white/20 pr-3">
-                  {item.children!.map((child) => (
-                    <Link
-                      key={child.href}
-                      href={child.href}
-                      data-tour={`nav-child-${child.href}`}
-                      onClick={guardTourNav}
-                      className={clsx(
-                        "block rounded-lg px-2 py-1 text-xs",
-                        pathname === child.href ? "bg-white/20" : "text-white/70 hover:text-white",
-                      )}
-                    >
-                      {child.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
+          {mainMenu.map((item) => (
+            <NavBlock
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              active={itemActive(item)}
+              showChildren={showChildren(item)}
+              onGuard={guardTourNav}
+            />
           ))}
         </nav>
+        <div className="space-y-1 border-t border-white/15 px-3 py-3">
+          {footMenu.map((item) => (
+            <NavBlock
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              active={itemActive(item)}
+              showChildren={showChildren(item)}
+              onGuard={guardTourNav}
+            />
+          ))}
+        </div>
         <div className="space-y-2 p-4">
           <button
             className="block text-xs text-white/80 underline"
@@ -277,6 +279,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onExpandNav={expandTourNav}
         onSpotlight={setSpotlight}
       />
+    </div>
+    </AuthProvider>
+  );
+}
+
+function NavBlock({
+  item,
+  pathname,
+  active,
+  showChildren,
+  onGuard,
+}: {
+  item: NavItem;
+  pathname: string;
+  active: boolean;
+  showChildren: boolean;
+  onGuard: (e: MouseEvent) => void;
+}) {
+  return (
+    <div>
+      <Link
+        href={item.href}
+        data-tour={`nav-parent-${item.href}`}
+        onClick={onGuard}
+        className={clsx(
+          "block rounded-xl px-3 py-2 text-sm",
+          active ? "bg-white text-[var(--brand)]" : "text-white/90 hover:bg-white/10",
+        )}
+      >
+        {item.label}
+      </Link>
+      {showChildren && (
+        <div className="mb-2 mr-3 mt-1 space-y-1 border-r border-white/20 pr-3">
+          {item.children!.map((child) => (
+            <Link
+              key={`${child.label}-${child.href}`}
+              href={child.href}
+              data-tour={`nav-child-${child.href}`}
+              onClick={onGuard}
+              className={clsx(
+                "block rounded-lg px-2 py-1 text-xs",
+                pathname === child.href ? "bg-white/20" : "text-white/70 hover:text-white",
+              )}
+            >
+              {child.label}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

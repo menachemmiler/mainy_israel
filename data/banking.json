@@ -1,4 +1,5 @@
 {
+  "comment": "חשבונות הם הגדרת ארגון. יתרות ותנועות לא נזרעות — יגיעו מהבנק אחרי חיבור. צ׳קים, טיוטות ובקשות תשלום הם ניהול שוטף במסד.",
   "accounts": [
     {
       "key": "ils",
@@ -8,9 +9,7 @@
       "branch": "185",
       "account": "70322",
       "accountType": "105",
-      "currency": "ILS",
-      "openingBalance": null,
-      "currentBalance": null
+      "currency": "ILS"
     },
     {
       "key": "usd",
@@ -20,62 +19,7 @@
       "branch": "001",
       "account": "7654321",
       "accountType": "409",
-      "currency": "USD",
-      "openingBalance": "18000.00",
-      "currentBalance": "22140.00"
-    }
-  ],
-  "movements": [
-    {
-      "accountKey": "ils",
-      "externalId": "10001-1",
-      "transactionCounter": "881001",
-      "amount": "2500.00",
-      "currency": "ILS",
-      "actionCode": "10001",
-      "actionType": "Cash deposit",
-      "description": "הפקדת מזומן",
-      "openingBalance": "181820.50",
-      "closingBalance": "184320.50",
-      "beneficiaryName": "קופה"
-    },
-    {
-      "accountKey": "ils",
-      "externalId": "10051-1",
-      "transactionCounter": "881002",
-      "amount": "12000.00",
-      "currency": "ILS",
-      "actionCode": "10051",
-      "actionType": "Incoming transfer",
-      "description": "העברה נכנסת / מס״ב",
-      "contraBank": "12",
-      "contraBranch": "678",
-      "contraAccount": "4455667",
-      "beneficiaryName": "משפחת כהן",
-      "transactionReason": "תרומה"
-    },
-    {
-      "accountKey": "ils",
-      "externalId": "-10040-1",
-      "transactionCounter": "881003",
-      "amount": "-1500.00",
-      "currency": "ILS",
-      "actionCode": "-10040",
-      "actionType": "Outgoing ILS transfer",
-      "description": "העברה יוצאת בשקלים",
-      "beneficiaryName": "הסעות ברכה",
-      "transactionReason": "מקדמה"
-    },
-    {
-      "accountKey": "usd",
-      "externalId": "-20051-1",
-      "transactionCounter": "99001",
-      "amount": "1800.00",
-      "currency": "USD",
-      "actionCode": "-20051",
-      "actionType": "Incoming FX",
-      "description": "העברה נכנסת במט״ח",
-      "beneficiaryName": "Friends of Mayanei"
+      "currency": "USD"
     }
   ],
   "drafts": [
@@ -103,6 +47,15 @@
     }
   ],
   "paymentRequests": [
+    {
+      "number": "REQ-2041",
+      "title": "חשבונית דפוס לשבת אחדות",
+      "status": "pending_approval",
+      "amount": "12000.00",
+      "division": "operating",
+      "project": "SHABBAT-ACHDUT",
+      "payeeKey": "printing-or"
+    },
     {
       "number": "REQ-1001",
       "title": "הסעות שבת אחדות",

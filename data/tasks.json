@@ -34,11 +34,14 @@
     },
     {
       "type": "COMPLETION",
-      "title": "חסרה חשבונית להסעות שבת אחדות",
-      "assigneeEmail": "ops@mayanei.local",
+      "title": "נדרש דיווח מהמפיק",
+      "description": "סעיף הסעות פתוח להשלמה. האומדן נכלל בעלות הצפויה ואינו מתווסף שוב כשיוחלף בחשבונית. בקשת התשלום בפועל עדיין מובאת לאישור מנהל הכספים.",
+      "assigneeEmail": "producer@mayanei.local",
       "contactKey": "bracha-transport",
       "division": "operating",
-      "amount": "4200.00",
+      "project": "SHABBAT-ACHDUT",
+      "costKey": "transport",
+      "amount": "25000.00",
       "priority": 70
     }
   ]

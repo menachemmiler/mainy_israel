@@ -58,5 +58,19 @@ describe("payroll isolation", () => {
       restrictions: [],
     };
     expect(decide(treasurer, { action: "READ", domain: "PAYROLL" }).allowed).toBe(false);
+    expect(decide(treasurer, { action: "CREATE", domain: "PAYMENT_REQUEST" }).allowed).toBe(false);
+    expect(decide(treasurer, { action: "APPROVE", domain: "PAYMENT_REQUEST" }).allowed).toBe(true);
+  });
+});
+
+describe("payment request submitters", () => {
+  it("lets producers, intake, vendors and division managers open a request", () => {
+    for (const role of ["PROJECT_MANAGER", "INTAKE", "VENDOR", "DIVISION_MANAGER"] as const) {
+      const user = principal({
+        grants: grantsFromRole(role, { type: "ENTITY" }),
+        restrictions: [],
+      });
+      expect(decide(user, { action: "CREATE", domain: "PAYMENT_REQUEST" }).allowed).toBe(true);
+    }
   });
 });
