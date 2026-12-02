@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { FibiApiError } from "@/services/fibi/client";
 import { getSessionFromCookies } from "@/lib/auth/session";
 import { loadPrincipal } from "@/lib/auth/principal";
 import { assertAllowed } from "@/lib/rbac/engine";
@@ -49,6 +50,17 @@ function prismaUserMessage(error: unknown): string | null {
 export function errorResponse(error: unknown) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message, details: error.details }, { status: error.status });
+  }
+  if (error instanceof FibiApiError) {
+    console.error(error);
+    return NextResponse.json(
+      { error: error.message, details: error.body.details },
+      { status: error.body.status && error.body.status < 500 ? error.body.status : 502 },
+    );
+  }
+  if (error instanceof Error && /^(Missing secret: |TOKEN_ENCRYPTION_KEY )/.test(error.message)) {
+    console.error(error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
   const prismaMessage = prismaUserMessage(error);
   if (prismaMessage) {

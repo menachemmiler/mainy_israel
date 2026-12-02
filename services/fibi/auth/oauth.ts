@@ -28,7 +28,7 @@ export async function exchangeRefreshToken(config: FibiConfig, refreshToken: str
   if (!response.ok || typeof json.access_token !== "string") {
     throw new FibiApiError({
       status: response.status,
-      message: String(json.error_description ?? json.error ?? "Token refresh failed"),
+      message: tokenErrorMessage(json, "הבנק דחה את הטוקן"),
       details: json,
     });
   }
@@ -71,7 +71,7 @@ export async function exchangeAuthorizationCode(
   if (!response.ok || typeof json.access_token !== "string" || typeof json.refresh_token !== "string") {
     throw new FibiApiError({
       status: response.status,
-      message: String(json.error_description ?? json.error ?? "Authorization code exchange failed"),
+      message: tokenErrorMessage(json, "הבנק דחה את קוד האישור"),
       details: json,
     });
   }
@@ -85,6 +85,13 @@ export async function exchangeAuthorizationCode(
     refreshExpiresAt: new Date(now + REFRESH_TTL_MS),
     tokenType: typeof json.token_type === "string" ? json.token_type : "Bearer",
   };
+}
+
+function tokenErrorMessage(json: Record<string, unknown>, fallback: string) {
+  const parts = [json.error_description, json.error, json.httpMessage, json.moreInformation].filter(
+    (part): part is string => typeof part === "string" && part.length > 0,
+  );
+  return parts.length ? parts.join(" — ") : fallback;
 }
 
 export function accessTokenNeedsRefresh(expiresAt: Date, skewMs = 60_000): boolean {
