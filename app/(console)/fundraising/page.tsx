@@ -8,7 +8,7 @@ import { PageLoading } from "@/components/ui/PageLoading";
 import { Can } from "@/components/auth/AuthContext";
 import { ActionNotice, BusyButton, SubmitButton } from "@/components/ui/SubmitButton";
 import { apiJson, useBusy } from "@/lib/client/busy";
-import { ScreenDivisionFilter } from "@/components/ui/DivisionFilter";
+import { ScreenDivisionFilter, type OrgDivision } from "@/components/ui/DivisionFilter";
 
 type Item = {
   id: string;
@@ -24,7 +24,7 @@ export default function FundraisingPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [contacts, setContacts] = useState<{ id: string; displayName: string }[]>([]);
-  const [divisions, setDivisions] = useState<{ id: string; nameHe: string }[]>([]);
+  const [divisions, setDivisions] = useState<OrgDivision[]>([]);
   const [divisionFilter, setDivisionFilter] = useState("");
   const save = useBusy();
 

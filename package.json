@@ -5,7 +5,8 @@
   "description": "מערכת הגזברות של מרכז מעייני ישראל",
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "postinstall": "prisma generate",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "db:up": "docker compose up -d",
