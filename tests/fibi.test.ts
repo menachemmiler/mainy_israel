@@ -3,7 +3,7 @@ import { parseActionCode, sortMultiCurrency } from "@/services/fibi/parsers/tran
 import { validateBatchDraft, validateSingleDraft } from "@/services/fibi/validation/israeli-account";
 import { decodeTransactionId, mockTransactionId } from "@/services/fibi/idempotency";
 import { joinFibiUrl } from "@/services/fibi/config";
-import { accountTransactionsPath, toFibiCurrency, toFibiDate } from "@/services/fibi/endpoints/account-transactions";
+import { toFibiCurrency, toFibiDate } from "@/services/fibi/endpoints/account-transactions";
 import { buildAuthorizeUrl } from "@/services/fibi/auth/authorize";
 import { parseBankAccessCodeInput } from "@/services/fibi/auth/access-code";
 import type { FibiConfig } from "@/services/fibi/types";
@@ -89,10 +89,10 @@ describe("transaction_id", () => {
 });
 
 describe("FIBI urls", () => {
-  it("joins the spec accountTransactions path", () => {
-    expect(
-      joinFibiUrl("https://api.fibi.co.il/fibi/prd", accountTransactionsPath("185", "70322")),
-    ).toBe("https://api.fibi.co.il/fibi/prd/accountTransactions/branch/185/account/70322");
+  it("joins the banker catalog account-transactions path", () => {
+    expect(joinFibiUrl("https://api.fibi.co.il/fibi/prd", "/account-transactions")).toBe(
+      "https://api.fibi.co.il/fibi/prd/account-transactions",
+    );
   });
 });
 
