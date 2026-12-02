@@ -78,6 +78,8 @@ function safeJson(text: string): unknown {
 function extractMessage(parsed: unknown): string | undefined {
   if (!parsed || typeof parsed !== "object") return undefined;
   const rec = parsed as Record<string, unknown>;
-  const message = rec.message ?? rec.error_description ?? rec.error;
-  return typeof message === "string" ? message : undefined;
+  const parts = [rec.message, rec.error_description, rec.error, rec.httpMessage, rec.moreInformation].filter(
+    (part): part is string => typeof part === "string" && part.length > 0,
+  );
+  return parts.length ? parts.join(" — ") : undefined;
 }

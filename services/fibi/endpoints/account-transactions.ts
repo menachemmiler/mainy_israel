@@ -21,11 +21,6 @@ function textOf(value: unknown): string | undefined {
   return String(value);
 }
 
-/** Spec «קבלת תנועות»: path holds branch and account, dates stay yyyy-mm-dd. */
-export function accountTransactionsPath(branch: string, account: string) {
-  return `/accountTransactions/branch/${encodeURIComponent(branch)}/account/${encodeURIComponent(account)}`;
-}
-
 function normalizeTransaction(tx: FibiTransaction): FibiTransaction {
   const code = textOf(tx.code1) ?? textOf(tx.actionCode);
   const description =
@@ -71,13 +66,15 @@ export async function getAccountTransactions(
 ): Promise<AccountTransactionsResult> {
   const raw = await client.request<unknown>({
     method: "GET",
-    path: accountTransactionsPath(query.branch, query.account),
+    path: "/account-transactions",
     accessToken,
     query: {
-      fromDate: query.fromDate.slice(0, 10),
-      toDate: query.toDate.slice(0, 10),
-      accountType: query.accountType,
-      currencyIso: query.currencyIso,
+      branch_id: query.branch,
+      account_id: query.account,
+      start_date: toFibiDate(query.fromDate),
+      end_date: toFibiDate(query.toDate),
+      account_type: query.accountType,
+      currency: toFibiCurrency(query.currencyIso),
     },
   });
 

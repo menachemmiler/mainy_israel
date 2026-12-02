@@ -112,6 +112,10 @@ export async function GET(request: Request) {
       });
     } catch (error) {
       const detail = bankErrorText(error);
+      const bankBody =
+        error instanceof FibiApiError && error.body.details && typeof error.body.details === "object"
+          ? error.body.details
+          : null;
       return json({
         accountId: account.id,
         range,
@@ -121,7 +125,7 @@ export async function GET(request: Request) {
           { key: "call", label: "קריאה לבנק", status: "failed", detail },
         ],
         movements: [],
-        response: null,
+        response: bankBody,
         error: detail,
       });
     }
