@@ -44,6 +44,7 @@ function DraftsScreen() {
   const [accounts, setAccounts] = useState<{ id: string; labelHe: string }[]>([]);
   const [accountId, setAccountId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [writeMode, setWriteMode] = useState<"mock" | "live">("mock");
   const [requestLabel, setRequestLabel] = useState("");
   const [beneficiary, setBeneficiary] = useState("");
   const [bank, setBank] = useState("");
@@ -59,6 +60,7 @@ function DraftsScreen() {
     const drafts = await d.json();
     const acc = await a.json();
     setItems(drafts.items ?? []);
+    setWriteMode(drafts.writeMode === "live" ? "live" : "mock");
     setAccounts(acc.items ?? []);
     if (!accountId && acc.items?.[0]) setAccountId(acc.items[0].id);
     setLoading(false);
@@ -117,7 +119,7 @@ function DraftsScreen() {
         setTransferDate(todayIso());
       }
       await load();
-    }, "הטיוטה נשמרה (מצב מדומה)");
+    }, writeMode === "live" ? "הטיוטה נשלחה לבנק וממתינה לחתימה בפורטל" : "הטיוטה נשמרה במצב מדומה");
   }
 
   if (loading) {
@@ -129,8 +131,15 @@ function DraftsScreen() {
       <div>
         <PageHeader title="טיוטות העברה" />
         <div className="mb-3 rounded-xl bg-[#fff4d6] p-3 text-sm">
-          כפתור השליחה במצב <strong>בדיקת ספק / מדומה</strong>. אין שידור לבנק עד שאימות FIBI יושלם. חתימה סופית נשארת
-          בפורטל הבנק.
+          {writeMode === "live" ? (
+            <>
+              השידור לבנק <strong>פתוח</strong>. שליחה יוצרת טיוטה בבנק, והחתימה הסופית נשארת בפורטל.
+            </>
+          ) : (
+            <>
+              השידור לבנק <strong>כבוי</strong>. השליחה נשמרת כאן במצב מדומה.
+            </>
+          )}
         </div>
         <div className="card divide-y divide-[var(--line)]">
           {items.map((d) => (
@@ -167,7 +176,7 @@ function DraftsScreen() {
         </div>
       </div>
       <form className="card space-y-3 p-4" onSubmit={onSubmit}>
-        <h2 className="font-medium">{requestLabel ? "טיוטה מהבקשה" : "טיוטה בודדת (מדומה)"}</h2>
+        <h2 className="font-medium">{requestLabel ? "טיוטה מהבקשה" : writeMode === "live" ? "טיוטה בודדת" : "טיוטה בודדת (מדומה)"}</h2>
         {requestLabel && <p className="text-sm text-[var(--muted)]">{requestLabel}</p>}
         <select className="w-full rounded-xl border p-2" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           {accounts.map((a) => (
@@ -189,7 +198,7 @@ function DraftsScreen() {
         </label>
         <input placeholder="הערה לבנק" value={comment} onChange={(e) => setComment(e.target.value)} className="w-full rounded-xl border p-2" />
         <SubmitButton pending={save.pending} className="w-full">
-          הכן טיוטה מדומה
+          {writeMode === "live" ? "שלח טיוטה לבנק" : "הכן טיוטה מדומה"}
         </SubmitButton>
         <ActionNotice notice={save.notice} error={save.error} />
       </form>

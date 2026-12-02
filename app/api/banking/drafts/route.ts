@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac/engine";
 import { ApiError, errorResponse, json, requirePermission, writeAudit } from "@/lib/api/http";
-import { DuplicateSubmitError, submitBatchDraft, submitSingleDraft } from "@/services/fibi";
+import { DuplicateSubmitError, loadFibiConfig, submitBatchDraft, submitSingleDraft } from "@/services/fibi";
 import { BatchValidationError } from "@/services/fibi/validation/israeli-account";
 import { z } from "zod";
 
@@ -14,7 +14,8 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 100,
     });
-    return json({ items, writeGated: true });
+    const config = await loadFibiConfig();
+    return json({ items, writeMode: config.writeMode });
   } catch (error) {
     return errorResponse(error);
   }

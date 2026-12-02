@@ -1,5 +1,5 @@
 import { getSecret, getSecretOptional } from "@/services/secrets";
-import type { FibiConfig, FibiEnv, FibiWriteMode } from "./types";
+import type { FibiConfig, FibiEnv } from "./types";
 
 export async function loadFibiConfig(): Promise<FibiConfig> {
   const env = ((await getSecretOptional("FIBI_ENV")) ?? "sb") as FibiEnv;
@@ -25,7 +25,7 @@ export async function loadFibiConfig(): Promise<FibiConfig> {
     oauthScope:
       (await getSecretOptional("FIBI_OAUTH_SCOPE")) ??
       "informationServices israeliTransfersToDraft foreignTransfersToDraft",
-    writeMode: ((await getSecretOptional("FIBI_WRITE_MODE")) ?? "mock") as FibiWriteMode,
+    writeMode: "live",
     acceptLanguage: (await getSecretOptional("FIBI_ACCEPT_LANGUAGE")) ?? "HE",
   };
 }

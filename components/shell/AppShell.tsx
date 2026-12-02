@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <div className="border-b border-[var(--brand-2)]/40 bg-[color-mix(in_srgb,var(--brand-2)_18%,white)] px-4 py-2 text-xs text-[var(--ink)]">
-          סביבת הדגמה לפי האפיון · נתוני דמה · הבנק עדיין לא מחובר · שידור לבנק במצב mock
+          שידור טיוטות לבנק פתוח · החתימה הסופית נשארת בפורטל הבנק
         </div>
         <main className="flex-1 p-4 lg:p-6">
           <SpecNote pathname={pathname} />
