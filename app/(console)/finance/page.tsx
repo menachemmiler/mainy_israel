@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 const AREAS = [
   { href: "/payments", title: "בקשות", spec: "כל תשלום מגיע לאישור מנהל הכספים" },
   { href: "/banking", title: "חשבונות ויתרות", spec: "יתרה מאומתת עם מועד חתך" },
+  { href: "/banking/check", title: "נתונים מהבנק בדיקה", spec: "מה הבנק החזיר בקריאה האחרונה" },
   { href: "/banking/movements", title: "תנועות", spec: "שליפת עו״ש ומט״ח מפאגי" },
   { href: "/banking/matching", title: "התאמות", spec: "תנועת בנק מול רשומה תפעולית" },
   { href: "/banking/drafts", title: "טיוטות העברה", spec: "B01 · שידור mock עד אישור" },

@@ -48,10 +48,12 @@ export const NAV_ITEMS: NavItem[] = [
       "/banking/drafts",
       "/banking/checks",
       "/banking/cashflow",
+      "/banking/check",
     ],
     children: [
       { href: "/payments", label: "בקשות", domain: "PAYMENT_REQUEST" },
       { href: "/banking", label: "חשבונות ויתרות", domain: "BANK" },
+      { href: "/banking/check", label: "נתונים מהבנק בדיקה", domain: "BANK" },
       { href: "/banking/movements", label: "תנועות", domain: "BANK" },
       { href: "/banking/matching", label: "התאמות", domain: "BANK" },
       { href: "/banking/drafts", label: "טיוטות העברה", domain: "BANK" },

@@ -35,7 +35,7 @@ export default function BankingPage() {
     <div>
       <PageHeader title="חשבונות ויתרות" />
       <BankSourcedNote>
-        פרטי החשבון (בנק, סניף, מספר) הם הגדרת ארגון. היתרה והסנכרון יגיעו מפאגי אחרי חיבור — בלי הזנה ידנית.
+        פרטי החשבון (בנק, סניף, מספר) הם הגדרת ארגון. היתרה שמופיעה כאן היא מה שהבנק החזיר בסנכרון האחרון.
       </BankSourcedNote>
       {loading ? (
         <PageLoading variant="cards" />

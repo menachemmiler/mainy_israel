@@ -8,6 +8,7 @@ import { createBatchIsraeliTransferDraft } from "./endpoints/batch-transfer";
 import { BatchValidationError } from "./validation/israeli-account";
 import { DuplicateSubmitError, mockTransactionId } from "./idempotency";
 import { getValidAccessToken } from "./auth/token-manager";
+import { outlineBankPayload } from "./outline";
 import { parseActionCode } from "./parsers/transaction-codes";
 import type {
   AccountTransactionsQuery,
@@ -105,7 +106,23 @@ export async function syncAccountTransactions(opts: {
     },
   });
 
-  return { inserted, updated, skipped, count: result.transactions.length, writeMode: config.writeMode };
+  return {
+    inserted,
+    updated,
+    skipped,
+    count: result.transactions.length,
+    writeMode: config.writeMode,
+    openingBalance: result.openingBalance ?? null,
+    closingBalance: result.closingBalance ?? null,
+    response: outlineBankPayload(result.raw),
+    movements: result.transactions.slice(0, 30).map((tx) => ({
+      valueDate: tx.valueDate != null ? String(tx.valueDate) : tx.registerDate != null ? String(tx.registerDate) : null,
+      amount: tx.amount != null ? String(tx.amount) : null,
+      currency: tx.currency != null ? String(tx.currency) : account.currency,
+      description: tx.description != null ? String(tx.description) : null,
+      actionCode: tx.actionCode != null ? String(tx.actionCode) : null,
+    })),
+  };
 }
 
 export async function submitSingleDraft(opts: {
