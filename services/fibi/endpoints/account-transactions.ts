@@ -9,8 +9,45 @@ function asArray(raw: unknown): FibiTransaction[] {
     for (const key of ["transactions", "accountTransactions", "items", "data"]) {
       if (Array.isArray(rec[key])) return rec[key] as FibiTransaction[];
     }
+    for (const value of Object.values(rec)) {
+      if (Array.isArray(value)) return value as FibiTransaction[];
+    }
   }
   return [];
+}
+
+function textOf(value: unknown): string | undefined {
+  if (value == null || value === "") return undefined;
+  return String(value);
+}
+
+/** Spec «קבלת תנועות»: path holds branch and account, dates stay yyyy-mm-dd. */
+export function accountTransactionsPath(branch: string, account: string) {
+  return `/accountTransactions/branch/${encodeURIComponent(branch)}/account/${encodeURIComponent(account)}`;
+}
+
+function normalizeTransaction(tx: FibiTransaction): FibiTransaction {
+  const code = textOf(tx.code1) ?? textOf(tx.actionCode);
+  const description =
+    textOf(tx.actionFullDescriptionHeb) ?? textOf(tx.actionDescriptionHeb) ?? textOf(tx.description);
+  return {
+    ...tx,
+    actionCode: code,
+    description,
+    reference: textOf(tx.referenceNumber) ?? textOf(tx.reference),
+  };
+}
+
+function balanceFromRows(
+  rows: FibiTransaction[],
+  field: "openingBalance" | "closingBalance",
+  flag: "openingSwitch" | "closingSwitch",
+) {
+  const withValue = rows.filter((row) => row[field] != null && row[field] !== "");
+  const flagged = withValue.filter((row) => textOf(row[flag]) === "1");
+  const source = flagged.length ? flagged : withValue;
+  const chosen = field === "openingBalance" ? source[0] : source[source.length - 1];
+  return chosen ? textOf(chosen[field]) : undefined;
 }
 
 /** Banker catalog example: DD.MM.YYYY and NIS. */
@@ -34,34 +71,34 @@ export async function getAccountTransactions(
 ): Promise<AccountTransactionsResult> {
   const raw = await client.request<unknown>({
     method: "GET",
-    path: "/account-transactions",
+    path: accountTransactionsPath(query.branch, query.account),
     accessToken,
     query: {
-      branch_id: query.branch,
-      account_id: query.account,
-      start_date: toFibiDate(query.fromDate),
-      end_date: toFibiDate(query.toDate),
-      account_type: query.accountType,
-      currency: toFibiCurrency(query.currencyIso),
+      fromDate: query.fromDate.slice(0, 10),
+      toDate: query.toDate.slice(0, 10),
+      accountType: query.accountType,
+      currencyIso: query.currencyIso,
     },
   });
 
   const transactions = sortMultiCurrency(
     asArray(raw).map((tx) => {
-      const parsed = parseActionCode(tx.actionCode ?? tx.actionType);
+      const normalized = normalizeTransaction(tx);
+      const parsed = parseActionCode(normalized.actionCode ?? normalized.actionType);
       return {
-        ...tx,
+        ...normalized,
         actionCode: parsed.code,
+        description: normalized.description ?? parsed.labelHe,
         _parsed: parsed,
       };
     }),
   );
 
-  const rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const rec = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     transactions,
-    openingBalance: rec.openingBalance != null ? String(rec.openingBalance) : undefined,
-    closingBalance: rec.closingBalance != null ? String(rec.closingBalance) : undefined,
+    openingBalance: textOf(rec.openingBalance) ?? balanceFromRows(transactions, "openingBalance", "openingSwitch"),
+    closingBalance: textOf(rec.closingBalance) ?? balanceFromRows(transactions, "closingBalance", "closingSwitch"),
     currency: query.currencyIso ?? (typeof rec.currency === "string" ? rec.currency : undefined),
     raw,
   };
